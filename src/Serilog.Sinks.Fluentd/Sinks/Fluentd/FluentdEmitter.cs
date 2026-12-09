@@ -3,31 +3,22 @@ using System.Collections.Generic;
 using System.IO;
 using System.Threading.Tasks;
 using MessagePack;
-using MessagePack.Resolvers;
 
 namespace Serilog.Sinks.Fluentd
 {
     internal class FluentdEmitter
     {
         private readonly Stream _output;
+        private static readonly MessagePackSerializerOptions Options = new MessagePackSerializerOptions(
+            new MessagePackFormatterResolver(
+                MessagePackFormatterFactory.Combine(
+                    CustomResolver.Instance,
+                    MessagePackFormatterFactory.Default)));
 
         public FluentdEmitter(Stream stream)
         {
             _output = stream;
-
-            var resolver = CompositeResolver.Create(
-                // enable extension packages first
-                CustomResolver.Instance,
-                // finally use standard (default) resolver
-                StandardResolver.Instance
-            );
-
-            _options = MessagePackSerializerOptions
-                .Standard
-                .WithResolver(resolver);
         }
-
-        private readonly MessagePackSerializerOptions _options;
 
         public async Task EmitAsync(DateTimeOffset timestamp, string tag, IDictionary<string, object> data)
         {
@@ -42,7 +33,7 @@ namespace Serilog.Sinks.Fluentd
                         Seconds = (int)timestamp.ToUnixTimeSeconds()
                     },
                     Record = data,
-                }, _options);
+                }, Options);
         }
     }
 }
