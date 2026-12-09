@@ -1,13 +1,17 @@
 using System;
 using MessagePack;
-using MessagePack.Formatters;
 
 namespace Serilog.Sinks.Fluentd
 {
-    public class FileInfoFormatter : IMessagePackFormatter<FluentdMessage.EventTime>
+    public sealed partial class FileInfoFormatter<TWriteBuffer, TReadBuffer>
+        : IMessagePackFormatter<TWriteBuffer, TReadBuffer, FluentdMessage.EventTime>
     {
+        public void Initialize(MessagePackFormatterResolver resolver)
+        {
+        }
+
         public void Serialize(
-            ref MessagePackWriter writer, FluentdMessage.EventTime value, MessagePackSerializerOptions options)
+            ref TWriteBuffer buffer, ref SerializeState state, FluentdMessage.EventTime value)
         {
             /*
                 https://github.com/fluent/fluentd/wiki/Forward-Protocol-Specification-v1#eventtime-ext-format
@@ -20,26 +24,25 @@ namespace Serilog.Sinks.Fluentd
                 +-------+----+----+----+----+----+----+----+----+----+
                  */
 
-            var span = writer.GetSpan(10);
-            span[0] = MessagePackCode.FixExt8;
-            span[1] = 0;
+            buffer.WriteExtHeader(0, 8);
 
-            span[2] = (byte)(value.Seconds >> 24);
-            span[3] = (byte)(value.Seconds >> 16);
-            span[4] = (byte)(value.Seconds >> 8);
-            span[5] = (byte)value.Seconds;
-            span[6] = (byte)(value.Nanoseconds >> 24);
-            span[7] = (byte)(value.Nanoseconds >> 16);
-            span[8] = (byte)(value.Nanoseconds >> 8);
-            span[9] = (byte)value.Nanoseconds;
+            Span<byte> payload = stackalloc byte[8];
+            payload[0] = (byte)(value.Seconds >> 24);
+            payload[1] = (byte)(value.Seconds >> 16);
+            payload[2] = (byte)(value.Seconds >> 8);
+            payload[3] = (byte)value.Seconds;
+            payload[4] = (byte)(value.Nanoseconds >> 24);
+            payload[5] = (byte)(value.Nanoseconds >> 16);
+            payload[6] = (byte)(value.Nanoseconds >> 8);
+            payload[7] = (byte)value.Nanoseconds;
 
-            writer.Advance(10);
+            buffer.WriteRaw(payload);
         }
 
-        public FluentdMessage.EventTime Deserialize(
-            ref MessagePackReader reader, MessagePackSerializerOptions options)
+        public void Deserialize(
+            ref TReadBuffer buffer, ref DeserializeState state, ref FluentdMessage.EventTime value)
         {
-            throw new Exception("only serialization supported");
+            throw new NotSupportedException("Only serialization is supported.");
         }
     }
 }
